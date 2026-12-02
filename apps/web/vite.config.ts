@@ -49,7 +49,7 @@ export default defineConfig({
                   urlPattern: ({ url }) => url.pathname.startsWith('/assets/'),
                   handler: 'CacheFirst',
                   // CacheFirst: ao trocar um arquivo de /assets sem mudar o nome, suba a versão
-                  options: { cacheName: 'assets-v2', expiration: { maxEntries: 150 } },
+                  options: { cacheName: 'assets-v3', expiration: { maxEntries: 150 } },
                 },
               ],
               globPatterns: ['**/*.{js,css,html,svg,png}'],
