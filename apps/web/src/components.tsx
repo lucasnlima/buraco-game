@@ -37,7 +37,7 @@ export function CardView({
   const [imgFailed, setImgFailed] = useState(false);
   const h = Math.round(w * 1.4);
   const style = { width: w, height: h };
-  const cls = `card-anim relative shrink-0 select-none ${selected ? '-translate-y-3 drop-shadow-[0_0_6px_#f5c542]' : ''} ${dim ? 'opacity-60' : ''} ${fresh ? `fresh-card ${selected ? '' : '-translate-y-2'}` : ''}`;
+  const cls = `card-anim relative shrink-0 select-none ${selected ? '-translate-y-3 drop-shadow-[0_0_6px_#f5c542]' : ''} ${dim ? 'opacity-60' : ''} ${fresh ? 'fresh-card' : ''}`;
   const ring = selected ? 'ring-2 ring-gold' : '';
 
   const url = faceDown ? backImageUrl(back) : card ? cardImageUrl(card) : null;

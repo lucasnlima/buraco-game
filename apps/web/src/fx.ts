@@ -31,6 +31,9 @@ export function nextFresh(fresh: number[], prev: Snapshot | null, next: Snapshot
   const held = new Set(b.myHand.map((c) => c.id));
   const kept = fresh.filter((id) => held.has(id));
   const added = addedToHand(a, b);
+  // pegar o morto troca a mão toda: nada fica brilhando
+  const tookDead = b.deadTaken[b.yourTeam] && !a.deadTaken[a.yourTeam];
+  if (tookDead) return a.turn === a.you && b.turn !== b.you ? [] : kept;
   if (added.length) {
     // morto pego no meio da vez soma às cartas da compra
     const midTurn = a.turn === a.you && b.turn === b.you && a.phase === 'play';

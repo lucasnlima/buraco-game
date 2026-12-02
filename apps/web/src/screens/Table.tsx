@@ -599,7 +599,62 @@ export function Table() {
               </span>
             )}
           </div>
-        ))}
+        </div>
+
+        {/* Mão em leque */}
+        <div
+          className={`order-3 flex flex-col overflow-x-auto pt-4 ${compact ? 'min-w-0 flex-1 px-1' : 'shrink-0 px-3'}`}
+          style={{
+            touchAction: 'pan-x',
+            paddingBottom: compact ? 0 : 'calc(8px + var(--safe-bottom))',
+          }}
+          ref={handRef}
+          data-testid="hand"
+          data-hand-w={handFit.w}
+          data-hand-rows={handFit.rows}
+        >
+          {handRows.map((row, r) => (
+            // com muitas cartas a mão vira 2 ou 3 fileiras que se sobrepõem na vertical
+            <div
+              key={r}
+              className="mx-auto flex w-fit"
+              style={{ marginTop: r === 0 ? 0 : -Math.round(handCardH * HAND_ROW_OVERLAP) }}
+            >
+              {row.map(({ c, k, i }) => (
+                <div
+                  key={c.id}
+                  data-card-id={c.id}
+                  data-code={cardCode(c)}
+                  onPointerDown={(e) => onCardPointerDown(e, c)}
+                  className="relative shrink-0 cursor-grab"
+                  style={{
+                    marginLeft: k === 0 ? 0 : -Math.ceil(handFit.w * (1 - handFit.visible)),
+                    transition: 'margin-left .25s ease',
+                    touchAction: 'pan-x',
+                    zIndex: selected.includes(c.id) ? 40 : i,
+                  }}
+                >
+                  <CardView
+                    card={c}
+                    w={handFit.w}
+                    selected={selected.includes(c.id)}
+                    dim={drag?.ids.includes(c.id)}
+                    fresh={fresh.includes(c.id)}
+                  />
+                  {/* o selo só aparece em poucas cartas; ao pegar o lixo, o brilho basta */}
+                  {fresh.includes(c.id) && fresh.length <= 2 && (
+                    <span
+                      className="pointer-events-none absolute -top-3 left-0 rounded-sm bg-sky-400 px-[3px] text-[7px] font-black uppercase leading-[11px] text-black"
+                      data-testid="fresh-tag"
+                    >
+                      {t.newCard}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Carta sendo arrastada */}
