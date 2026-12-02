@@ -21,6 +21,8 @@ test('baixar sequência, adicionar tocando e arrastando, descartar', async ({ br
   const p = a.page;
   const card = (code: string) => p.locator(`[data-code="${code}"]`).first();
   await expect(p.getByTestId('turn-label')).toContainText('Sua vez');
+  // espera o atraso mínimo entre jogadas terminar
+  await expect(p.getByTestId('stock')).not.toHaveAttribute('data-locked', 'true');
   await p.getByTestId('stock').click();
   await expect(p.locator('[data-card-id]')).toHaveCount(12);
 

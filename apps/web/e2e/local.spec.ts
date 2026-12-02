@@ -13,6 +13,8 @@ for (const bots of [1, 3]) {
 
     for (let round = 0; round < 3; round++) {
       await expect(page.getByTestId('turn-label')).toContainText('Sua vez', { timeout: 30_000 });
+      // espera o atraso mínimo entre jogadas terminar
+      await expect(page.getByTestId('stock')).not.toHaveAttribute('data-locked', 'true');
       await page.getByTestId('stock').click();
       await page.locator('[data-card-id]').first().tap();
       await page.getByTestId('discard-btn').click();

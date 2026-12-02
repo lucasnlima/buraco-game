@@ -40,6 +40,8 @@ test('criar sala, 2º jogador entra, iniciar e jogar uma vez', async ({ browser 
   const mine = (await turnLabel(a.page).textContent())!.includes('Sua vez') ? a.page : b.page;
   const other = mine === a.page ? b.page : a.page;
   await expect(turnLabel(mine)).toContainText('Sua vez');
+  // espera o atraso mínimo entre jogadas terminar
+  await expect(mine.getByTestId('stock')).not.toHaveAttribute('data-locked', 'true');
   await mine.getByTestId('stock').click();
   await expect(mine.locator('[data-card-id]')).toHaveCount(12);
   await mine.locator('[data-card-id]').first().tap();
@@ -60,6 +62,8 @@ test('criar sala, 2º jogador entra, iniciar e jogar uma vez', async ({ browser 
   await expect(other.locator('[data-card-id]')).toHaveCount(11);
 
   // arrastar uma carta até o lixo (descartar por drag & drop)
+  // espera o atraso mínimo entre jogadas terminar
+  await expect(other.getByTestId('stock')).not.toHaveAttribute('data-locked', 'true');
   await other.getByTestId('stock').click();
   const card = other.locator('[data-card-id]').first();
   const box = (await card.boundingBox())!;

@@ -44,6 +44,9 @@ function sortHand(hand: Card[], mode: 'suit' | 'rank'): Card[] {
   return s;
 }
 
+/** Tempo mínimo antes de poder comprar depois da jogada do adversário (dá para ver o descarte). */
+const TURN_DELAY_MS = 800;
+
 function useCompact(): boolean {
   const [c, setC] = useState(() => window.innerHeight < 520);
   useEffect(() => {
@@ -130,6 +133,22 @@ export function Table() {
   const [mineRef, mineBox] = useSize<HTMLDivElement>();
   const [handRef, handBox] = useSize<HTMLDivElement>();
 
+  // Atraso mínimo entre jogadas: ao chegar a minha vez, compra e lixo ficam travados por instantes
+  const [locked, setLocked] = useState(false);
+  const wasMyTurn = useRef(false);
+  const lockTimer = useRef<ReturnType<typeof setTimeout>>();
+  const mineNow = !!view && view.status === 'playing' && view.turn === view.you;
+  const stateVersion = view?.version ?? 0;
+  useEffect(() => {
+    if (mineNow && !wasMyTurn.current && stateVersion > 0) {
+      setLocked(true);
+      clearTimeout(lockTimer.current);
+      lockTimer.current = setTimeout(() => setLocked(false), TURN_DELAY_MS);
+    }
+    wasMyTurn.current = mineNow;
+  }, [mineNow, stateVersion]);
+  useEffect(() => () => clearTimeout(lockTimer.current), []);
+
   if (!game || !lobby || !view) return null;
   const { match, deadline } = game;
   void deadline;
@@ -149,7 +168,8 @@ export function Table() {
   const discardLimit = window.innerWidth >= 640 ? 12 : 6;
   const hiddenDiscard = Math.max(0, view.discard.length - discardLimit);
   const shownDiscard = view.discard.slice(hiddenDiscard);
-  const canTake = myTurn && view.phase === 'draw' && view.discard.length > 0;
+  const canTake = myTurn && view.phase === 'draw' && view.discard.length > 0 && !locked;
+  const drawLocked = myTurn && view.phase === 'draw' && locked;
 
   const canMeld = selCards.length >= 3 && !!resolveNewMeld(selCards, cfg);
   const wildPositions = canMeld
@@ -189,7 +209,7 @@ export function Table() {
   }
   function tapStock() {
     if (!myTurn) return say(t.turnOf(names[view!.turn] ?? ''));
-    if (view!.phase !== 'draw') return;
+    if (view!.phase !== 'draw' || drawLocked) return;
     act({ t: 'game', action: { type: 'DRAW_STOCK' } });
   }
   function tapDiscard() {
@@ -444,8 +464,9 @@ export function Table() {
           >
             <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
               <button
-                className={`flex flex-col items-center text-[11px] leading-tight text-white/90 ${myTurn && view.phase === 'draw' ? 'animate-pulse' : ''}`}
+                className={`flex flex-col items-center text-[11px] leading-tight text-white/90 ${myTurn && view.phase === 'draw' && !locked ? 'animate-pulse' : ''} ${drawLocked ? 'opacity-60' : ''}`}
                 onClick={tapStock}
+                data-locked={drawLocked ? 'true' : undefined}
                 aria-label={t.stock}
                 data-testid="stock"
               >
