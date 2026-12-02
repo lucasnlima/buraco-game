@@ -95,8 +95,10 @@ export class RoomDO implements DurableObject {
 
   private async persist(): Promise<void> {
     if (!this.room) return;
-    await this.ctx.storage.put('room', this.room.snapshot());
+    // tick antes de gravar: o que ele muda (anfitrião, decisão, jogada por tempo)
+    // precisa sobreviver à hibernação do objeto
     const next = this.room.tick();
+    await this.ctx.storage.put('room', this.room.snapshot());
     if (next !== null) await this.ctx.storage.setAlarm(next);
   }
 

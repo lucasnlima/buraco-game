@@ -228,6 +228,46 @@ describe('reconexão e desconexão', () => {
     h2.send(a2, { t: 'decision', wait: false });
     expect(h2.room.s.phase).toBe('abandoned');
   });
+  it('anfitrião fora há 2 min na partida: outro assume e decide', () => {
+    const h = harness();
+    const [a, b, c] = ['Ana', 'Bia', 'Caio'].map((n) => h.join(n).c) as [Client, Client, Client];
+    h.send(a, { t: 'start' });
+    h.room.disconnect(a.id);
+    h.advance(SEAT_HOLD_MS - 1000);
+    expect(h.room.s.hostId).toBe(a.id); // queda curta não tira o papel
+    h.advance(2000);
+    expect(h.room.s.hostId).toBe(b.id);
+    expect(c.last('lobby')).toMatchObject({ hostId: b.id, pendingDecision: a.id });
+    h.send(b, { t: 'decision', wait: false });
+    expect(h.room.s.phase).toBe('abandoned');
+    h.send(b, { t: 'rematch' });
+    expect(h.room.s.phase).toBe('lobby');
+    expect(h.room.s.players.map((p) => p.id)).toEqual([b.id, c.id]);
+  });
+  it('anfitrião que volta depois não retoma o papel e continua na partida', () => {
+    const h = harness();
+    const [a, b] = ['Ana', 'Bia'].map((n) => h.join(n).c) as [Client, Client];
+    h.send(a, { t: 'start' });
+    h.room.disconnect(a.id);
+    h.advance(SEAT_HOLD_MS + 1);
+    expect(h.room.join(a.id, a.name).ok).toBe(true);
+    expect(h.room.s.hostId).toBe(b.id);
+    expect(h.room.s.pendingDecision).toBeNull();
+    expect(h.room.s.phase).toBe('playing');
+  });
+  it('sem ninguém conectado o papel fica; passa quando alguém volta', () => {
+    const h = harness();
+    const [a, b] = ['Ana', 'Bia'].map((n) => h.join(n).c) as [Client, Client];
+    h.send(a, { t: 'start' });
+    h.room.disconnect(a.id);
+    h.room.disconnect(b.id);
+    h.advance(SEAT_HOLD_MS + 1);
+    expect(h.room.s.hostId).toBe(a.id);
+    h.room.join(b.id, b.name);
+    h.advance(0);
+    expect(h.room.s.hostId).toBe(b.id);
+    expect(h.room.s.pendingDecision).toBe(a.id);
+  });
   it('no lobby, o lugar é liberado após 2 min e o anfitrião é transferido', () => {
     const h = harness();
     const [a, b] = ['Ana', 'Bia'].map((n) => h.join(n).c) as [Client, Client];

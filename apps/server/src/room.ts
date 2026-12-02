@@ -327,6 +327,20 @@ export class Room {
     }
   }
 
+  /** Passa o anfitrião (durante ou depois da partida) ao primeiro jogador conectado. */
+  private handOverHost(now: number): boolean {
+    const host = this.player(this.s.hostId);
+    if (!host || host.disconnectedAt === null || now - host.disconnectedAt < SEAT_HOLD_MS) {
+      return false;
+    }
+    const next = [...this.s.players]
+      .sort((a, b) => a.seat - b.seat)
+      .find((p) => p.disconnectedAt === null);
+    if (!next) return false;
+    this.s.hostId = next.id;
+    return true;
+  }
+
   // ───────── relógio ─────────
   /** Chamar periodicamente / no alarme. Devolve quando precisa ser chamado de novo (ms epoch) ou null. */
   tick(): number | null {
@@ -352,13 +366,18 @@ export class Room {
           changed = true;
         }
       }
-    } else if (this.s.phase !== 'abandoned' && !this.s.pendingDecision) {
-      const gone = this.s.players.find(
-        (p) => !p.waiting && p.disconnectedAt !== null && now - p.disconnectedAt >= SEAT_HOLD_MS,
-      );
-      if (gone) {
-        this.s.pendingDecision = gone.id;
-        changed = true;
+    } else {
+      // Anfitrião fora há tempo demais: alguém conectado assume, senão ninguém decide
+      // entre esperar e encerrar, nem pede revanche.
+      if (this.handOverHost(now)) changed = true;
+      if (this.s.phase !== 'abandoned' && !this.s.pendingDecision) {
+        const gone = this.s.players.find(
+          (p) => !p.waiting && p.disconnectedAt !== null && now - p.disconnectedAt >= SEAT_HOLD_MS,
+        );
+        if (gone) {
+          this.s.pendingDecision = gone.id;
+          changed = true;
+        }
       }
     }
     if (this.s.match?.finished && !this.s.recorded) this.record();
