@@ -137,7 +137,11 @@ function cardLabel(c: CardT): string {
     : `${rankLabel(c.rank)} de ${{ S: 'espadas', H: 'copas', D: 'ouros', C: 'paus' }[c.suit!]}`;
 }
 
-/** Índice (valor + naipe) no canto superior esquerdo — essencial com as cartas sobrepostas na mão. */
+/**
+ * Índice (valor + naipe) no canto superior esquerdo — essencial com as cartas sobrepostas na mão.
+ * Nas figuras (`overlay`) o desenho já traz os naipes: fica só a letra, solta sobre o fundo da
+ * carta (sem selo nem contorno), como se fosse parte dela.
+ */
 function Index({ card, four, overlay = false }: { card: CardT; four: boolean; overlay?: boolean }) {
   const joker = card.rank === 0;
   const color = joker ? '#7b1fa2' : (four ? SUIT_COLOR_4 : SUIT_COLOR_2)[card.suit!];
@@ -148,19 +152,6 @@ function Index({ card, four, overlay = false }: { card: CardT; four: boolean; ov
       className="pointer-events-none absolute inset-0 h-full w-full"
       aria-hidden
     >
-      {overlay && (
-        <rect
-          x="3"
-          y="3"
-          width="34"
-          height="56"
-          rx="7"
-          fill="#fbf3dd"
-          fillOpacity=".93"
-          stroke="#1f6b46"
-          strokeWidth="1.5"
-        />
-      )}
       <text
         x="20"
         y={joker ? 32 : 30}
@@ -172,7 +163,7 @@ function Index({ card, four, overlay = false }: { card: CardT; four: boolean; ov
       >
         {label}
       </text>
-      {!joker && (
+      {!joker && !overlay && (
         <image
           href={suitUrl(card.suit!, four)}
           x="7"
