@@ -169,18 +169,20 @@ function VoiceTab() {
   );
 }
 
-/** Só durante a partida online: o lobby e o Treino já têm o botão de saída no topo. */
+/** Durante a partida (online ou treino); no lobby já há um botão de saída no topo. */
 function LeaveMatch() {
   const code = useStore((s) => s.code);
   const inMatch = useStore((s) => !!s.lobby && s.lobby.phase !== 'lobby');
   const leaveRoom = useStore((s) => s.leaveRoom);
   const [asking, setAsking] = useState(false);
-  if (!inMatch || !code || code === 'LOCAL') return null;
+  if (!inMatch || !code) return null;
   return (
     <div className="sticky -bottom-4 -mx-1 border-t border-white/15 bg-felt-800 px-1 py-2">
       {asking ? (
         <div role="group" aria-label={t.leaveMatch}>
-          <p className="mb-2 text-center text-sm">{t.leaveConfirm(code)}</p>
+          <p className="mb-2 text-center text-sm">
+            {code === 'LOCAL' ? t.leaveLocalConfirm : t.leaveConfirm(code)}
+          </p>
           <div className="flex gap-2">
             <button type="button" className="btn-ghost flex-1" onClick={() => setAsking(false)}>
               {t.cancel}
