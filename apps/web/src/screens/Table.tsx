@@ -11,6 +11,7 @@ import {
 } from '@buraco/engine';
 import { type Key, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, CardView, Icon, Modal } from '../components';
+import { HAND_ROW_OVERLAP, fitHand, fitMelds, meldStep, useSize } from '../fit';
 import { t } from '../i18n';
 import { buzz, useStore } from '../store';
 import { badgeUrl, deckBack } from '../theme';
@@ -122,6 +123,13 @@ export function Table() {
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [freshKey]);
 
+  // Medidas da mesa: base para encolher cartas e jogos até caberem sem rolagem
+  const [playRef, play] = useSize<HTMLDivElement>();
+  const [bandRef, band] = useSize<HTMLDivElement>();
+  const [theirRef, theirBox] = useSize<HTMLDivElement>();
+  const [mineRef, mineBox] = useSize<HTMLDivElement>();
+  const [handRef, handBox] = useSize<HTMLDivElement>();
+
   if (!game || !lobby || !view) return null;
   const { match, deadline } = game;
   void deadline;
@@ -132,10 +140,11 @@ export function Table() {
   const cfg = view.config;
   const isHost = lobby.hostId === myId;
   const small = compact ? 38 : 50;
-  const pileW = compact ? 34 : 46;
-  const pileH = Math.round(pileW * 1.4);
+  const pileW = compact ? 28 : 36;
+  const deadW = compact ? 24 : 30; // o morto é menor que o monte
+  const deadH = Math.round(deadW * 1.4);
   const deadLeft = view.deadCounts.flatMap((c, tm) => (c > 0 && !view.deadTaken[tm] ? [tm] : []));
-  const discardW = compact ? 34 : 42;
+  const discardW = compact ? 30 : 36;
   // Mostra as cartas do topo; passando do limite, o restante fica em "ver lixo"
   const discardLimit = window.innerWidth >= 640 ? 12 : 6;
   const hiddenDiscard = Math.max(0, view.discard.length - discardLimit);
@@ -268,6 +277,34 @@ export function Table() {
         ? [opponents[0], undefined, opponents[1]]
         : [opponents[0], opponents[1], opponents[2]];
   const topRow = compact ? opponents : top === undefined ? [] : [top];
+
+  // Mão: tamanho, sobreposição e fileiras conforme a largura e a quantidade de cartas
+  const handFit = fitHand(
+    hand.length,
+    handBox.width - (compact ? 8 : 24),
+    small,
+    compact ? 30 : 34,
+  );
+  const handCardH = Math.round(handFit.w * 1.4);
+  const handRows = Array.from({ length: handFit.rows }, (_, r) => {
+    const per = Math.ceil(hand.length / handFit.rows);
+    return hand.slice(r * per, (r + 1) * per).map((c, k) => ({ c, k, i: r * per + k }));
+  });
+
+  // Jogos: a altura livre se divide entre os dos adversários e os seus, e as cartas encolhem
+  const meldFit = fitMelds({
+    theirCounts: theirMelds.map((m) => m.slots.length),
+    mineCounts: myMelds.map((m) => m.slots.length),
+    theirWidth: theirBox.width - 8,
+    mineWidth: mineBox.width - 16,
+    height: play.height - band.height,
+    theirFloor: compact ? 0 : 56,
+    mineFloor: compact ? 0 : 56,
+    max: compact ? 30 : 42,
+    min: 20,
+    side: compact,
+  });
+  const theirOnly = compact && theirMelds.length === 0; // sem jogos deles: os seus ocupam a largura toda
   const seat = (i: number, side: SeatSide) => {
     const pid = lobby.order[i]!;
     const pl = lobby.players.find((p) => p.id === pid);
@@ -292,9 +329,9 @@ export function Table() {
   return (
     <div className="flex h-full flex-col" style={{ background: 'rgba(5,30,20,0.28)' }}>
       {/* Cabeçalho */}
-      <header className="flex items-center justify-between gap-2 px-2 py-1 text-xs">
+      <header className="flex items-center justify-between gap-1.5 px-2 py-1 text-xs">
         <button
-          className="btn-ghost !min-h-[44px] !px-3"
+          className="btn-ghost !min-h-[44px] !px-2"
           onClick={() => setShowScore(true)}
           aria-label={t.scoreboard}
         >
@@ -318,60 +355,40 @@ export function Table() {
             )}
           </div>
         </div>
-        <div className="flex gap-1">
-          <button
-            className="btn-ghost !min-h-[44px] !min-w-[44px] flex-col !gap-0 !px-1 text-[10px] leading-none"
-            onClick={() =>
-              useStore
-                .getState()
-                .updateSettings({ sort: settings.sort === 'suit' ? 'rank' : 'suit' })
-            }
-            data-testid="sort-btn"
+        {view.status === 'playing' && (
+          // fase da vez: em destaque quando é a sua
+          <span
+            className={`flex w-[78px] shrink-0 items-center justify-center rounded-xl px-1.5 py-1 text-center text-[10px] leading-tight ${myTurn ? 'turn-glow bg-gold font-bold text-black' : 'bg-black/30 text-white/70'}`}
+            role="status"
+            data-testid="phase-pill"
           >
-            <Icon name={settings.sort === 'suit' ? 'sort-suit' : 'sort-rank'} size={20} />
-            {settings.sort === 'suit' ? t.sortSuit : t.sortRank}
-          </button>
-          {lobby.code === 'LOCAL' ? (
-            <>
-              <button
-                className="btn-ghost !min-h-[44px] !min-w-[44px] !px-2"
-                onClick={() => setPanel('settings')}
-                aria-label={t.settings}
-              >
-                <Icon name="settings" size={22} />
-              </button>
-              <button
-                className="btn-ghost !min-h-[44px] !min-w-[44px] !px-2"
-                onClick={leaveRoom}
-                aria-label={t.leave}
-              >
-                <Icon name="exit" size={22} />
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                className="btn-ghost relative !min-h-[44px] !min-w-[44px] !px-2"
-                onClick={() => setPanel('chat')}
-                aria-label={t.chat}
-              >
-                <Icon name="chat" size={22} />
-                {unread > 0 && (
-                  <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1 text-[10px]">
-                    {unread}
-                  </span>
-                )}
-              </button>
-              <button
-                className="btn-ghost !min-h-[44px] !min-w-[44px] !px-2"
-                onClick={() => setPanel('voice')}
-                aria-label={t.voice}
-              >
-                <Icon name="headphones" size={22} />
-              </button>
-            </>
+            {!myTurn ? t.waitTurn : view.phase === 'draw' ? t.phase.draw : t.phasePlay}
+          </span>
+        )}
+        <button
+          className="btn-ghost !min-h-[44px] !min-w-[44px] shrink-0 flex-col !gap-0 !px-1 text-[10px] leading-none"
+          onClick={() =>
+            useStore.getState().updateSettings({ sort: settings.sort === 'suit' ? 'rank' : 'suit' })
+          }
+          data-testid="sort-btn"
+        >
+          <Icon name={settings.sort === 'suit' ? 'sort-suit' : 'sort-rank'} size={20} />
+          {settings.sort === 'suit' ? t.sortSuit : t.sortRank}
+        </button>
+        <button
+          className="btn-ghost relative !min-h-[44px] !min-w-[44px] shrink-0 flex-col !gap-0 !px-1 text-[10px] leading-none"
+          onClick={() => setPanel(lobby.code === 'LOCAL' ? 'settings' : 'chat')}
+          aria-label={t.menu}
+          data-testid="menu-btn"
+        >
+          <Glyph name="menu" size={20} />
+          {t.menu}
+          {unread > 0 && (
+            <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1 text-[10px]">
+              {unread}
+            </span>
           )}
-        </div>
+        </button>
       </header>
 
       {/* Adversário de cima (em telas baixas, todos) */}
@@ -381,149 +398,176 @@ export function Table() {
         </div>
       )}
 
-      {/* Laterais + jogos dos adversários (acima do centro) */}
-      <div className={`flex min-h-0 ${compact && theirMelds.length === 0 ? 'hidden' : 'flex-1'}`}>
-        {left !== undefined && seat(left, 'left')}
-        <div className="min-w-0 flex-1 overflow-y-auto px-1" data-testid="their-melds-area">
-          {theirMelds.length > 0 && (
-            <MeldRow
-              title={t.theirMelds}
-              melds={theirMelds}
-              selCards={[]}
-              cfg={cfg}
-              onTap={() => {}}
-            />
-          )}
-        </div>
-        {right !== undefined && seat(right, 'right')}
-      </div>
-
-      {/* Centro: monte, mortos e lixo numa faixa só */}
       <div
-        className="mx-1 flex shrink-0 items-center gap-1 rounded-xl bg-black/20 px-1 py-1"
-        data-testid="table-center"
+        className={
+          compact
+            ? 'grid min-h-0 flex-1 grid-cols-2 grid-rows-[minmax(0,1fr)_auto] gap-x-2'
+            : 'flex min-h-0 flex-1 flex-col'
+        }
+        ref={playRef}
+        data-testid="play-area"
       >
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-          <button
-            className={`flex flex-col items-center text-[11px] leading-tight text-white/90 ${myTurn && view.phase === 'draw' ? 'animate-pulse' : ''}`}
-            onClick={tapStock}
-            aria-label={t.stock}
-            data-testid="stock"
-          >
-            <div data-fx="stock">
-              <CardView faceDown back={deckBack(view.stockCount)} w={pileW} />
-            </div>
-            <span className="font-semibold">{t.stock}</span>
-            <span>{view.stockCount}</span>
-          </button>
+        {/* Laterais + jogos dos adversários (acima do centro) */}
+        <div
+          className={`flex min-h-0 ${theirOnly ? 'hidden' : ''} ${compact ? 'col-start-1 row-start-1' : ''}`}
+          style={compact ? undefined : { flex: `${meldFit.theirNeed} 1 0%` }}
+        >
           <div
-            className={`flex flex-col items-center rounded-lg p-1 text-[11px] leading-tight ${drag ? 'bg-white/20 ring-2 ring-gold' : canTake ? 'bg-gold/15 ring-2 ring-gold' : ''}`}
-            data-drop="discard"
-            data-testid="discard"
+            className="min-w-0 flex-1 overflow-y-auto px-1"
+            ref={theirRef}
+            data-testid="their-melds-area"
           >
-            <div className="flex items-center gap-1">
-              {hiddenDiscard > 0 && (
-                <button
-                  className="flex flex-col items-center justify-center rounded-md bg-white/10 text-xs font-bold"
-                  style={{ width: 28, height: Math.round(discardW * 1.4) }}
-                  onClick={() => setShowDiscard(true)}
-                  aria-label={t.viewDiscard}
-                  data-testid="view-discard"
-                >
-                  <Icon name="discard-pile" size={18} />+{hiddenDiscard}
-                </button>
-              )}
-              <button className="flex" onClick={tapDiscard} aria-label={t.discardPile}>
-                {shownDiscard.length ? (
-                  shownDiscard.map((c, i) => (
-                    <div
-                      key={c.id}
-                      data-discard-id={c.id}
-                      style={{ marginLeft: i === 0 ? 0 : -Math.round(discardW / 2) }}
-                    >
-                      <CardView card={c} w={discardW} />
-                    </div>
-                  ))
-                ) : (
-                  <EmptyPile w={discardW} />
-                )}
-              </button>
-            </div>
-            {/* em telas baixas a dica fica na mesma linha, para não cortar a mão */}
-            <div className={`flex items-center ${compact ? 'gap-1' : 'flex-col'}`}>
-              <span className="font-semibold text-white/90">
-                {t.discardPile} · {view.discard.length}
-              </span>
-              {canTake && <span className="text-gold">{t.takeDiscard}</span>}
-            </div>
+            {theirMelds.length > 0 && (
+              <MeldRow
+                title={t.theirMelds}
+                melds={theirMelds}
+                cardW={meldFit.c}
+                selCards={[]}
+                cfg={cfg}
+                onTap={() => {}}
+              />
+            )}
           </div>
         </div>
-        {/* Mortos na lateral: um cruzado sobre o outro; cada um some quando é pego */}
-        <div className="flex shrink-0 flex-col items-center border-l border-white/15 pl-1 text-[11px] leading-tight text-white/90">
+
+        {/* Centro: adversários laterais com a faixa de monte, lixo e morto entre eles */}
+        <div
+          className={
+            compact ? 'col-span-2 row-start-2 flex' : 'flex shrink-0 items-center gap-1 px-1'
+          }
+          ref={bandRef}
+        >
+          {left !== undefined && seat(left, 'left')}
           <div
-            className="relative flex items-center justify-center"
-            style={{ width: pileH, height: pileH }}
-            role="img"
-            aria-label={`${t.dead}: ${deadLeft.length}`}
-            data-testid="dead-piles"
+            className="mx-0.5 flex min-w-0 flex-1 items-center gap-1 rounded-xl bg-black/20 px-1 py-0.5"
+            data-testid="table-center"
           >
-            {deadLeft.length === 0 && <EmptyPile w={pileW} />}
-            {deadLeft.map((tm, k) => (
-              <div
-                key={tm}
-                className="absolute drop-shadow-md"
-                style={{ transform: `rotate(${[0, 90, 45][k % 3]}deg)` }}
+            <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+              <button
+                className={`flex flex-col items-center text-[11px] leading-tight text-white/90 ${myTurn && view.phase === 'draw' ? 'animate-pulse' : ''}`}
+                onClick={tapStock}
+                aria-label={t.stock}
+                data-testid="stock"
               >
-                <CardView faceDown back={deckBack(tm)} w={pileW} />
+                <div data-fx="stock">
+                  <CardView faceDown back={deckBack(view.stockCount)} w={pileW} />
+                </div>
+                <span className="font-semibold">
+                  {t.stock} · {view.stockCount}
+                </span>
+              </button>
+              <div
+                className={`flex flex-col items-center rounded-lg p-0.5 text-[11px] leading-tight ${drag ? 'bg-white/20 ring-2 ring-gold' : canTake ? 'bg-gold/15 ring-2 ring-gold' : ''}`}
+                data-drop="discard"
+                data-testid="discard"
+              >
+                <div className="flex items-center gap-1">
+                  {hiddenDiscard > 0 && (
+                    <button
+                      className="flex flex-col items-center justify-center rounded-md bg-white/10 text-xs font-bold"
+                      style={{ width: 24, height: Math.round(discardW * 1.4) }}
+                      onClick={() => setShowDiscard(true)}
+                      aria-label={t.viewDiscard}
+                      data-testid="view-discard"
+                    >
+                      <Icon name="discard-pile" size={18} />+{hiddenDiscard}
+                    </button>
+                  )}
+                  <button className="flex" onClick={tapDiscard} aria-label={t.discardPile}>
+                    {shownDiscard.length ? (
+                      shownDiscard.map((c, i) => (
+                        <div
+                          key={c.id}
+                          data-discard-id={c.id}
+                          style={{ marginLeft: i === 0 ? 0 : -Math.round(discardW / 2) }}
+                        >
+                          <CardView card={c} w={discardW} />
+                        </div>
+                      ))
+                    ) : (
+                      <EmptyPile w={discardW} />
+                    )}
+                  </button>
+                </div>
+                <span className="font-semibold text-white/90">
+                  {t.discardPile} · {view.discard.length}
+                  {canTake && <span className="text-gold"> · {t.takeDiscard}</span>}
+                </span>
               </div>
-            ))}
+            </div>
+            {/* Mortos na lateral: um cruzado sobre o outro; cada um some quando é pego */}
+            <div className="flex shrink-0 flex-col items-center border-l border-white/15 pl-1 text-[11px] leading-tight text-white/90">
+              <div
+                className="relative flex items-center justify-center"
+                style={{ width: deadH, height: deadH }}
+                role="img"
+                aria-label={`${t.dead}: ${deadLeft.length}`}
+                data-testid="dead-piles"
+              >
+                {deadLeft.length === 0 && <EmptyPile w={deadW} />}
+                {deadLeft.map((tm, k) => (
+                  <div
+                    key={tm}
+                    className="absolute drop-shadow-md"
+                    style={{ transform: `rotate(${[0, 90, 45][k % 3]}deg)` }}
+                  >
+                    <CardView faceDown back={deckBack(tm)} w={deadW} />
+                  </div>
+                ))}
+              </div>
+              <span className="font-semibold">{t.dead}</span>
+            </div>
           </div>
-          <span className="font-semibold">{t.dead}</span>
+          {right !== undefined && seat(right, 'right')}
         </div>
-      </div>
 
-      {/* Seus jogos (abaixo do centro) */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-2" data-testid="melds-area">
-        <MeldRow
-          title={t.yourMelds}
-          melds={myMelds}
-          mine
-          selCards={selCards}
-          cfg={cfg}
-          onTap={tapMeld}
-        />
-      </div>
-
-      {/* Meu lugar, fase e ações: acima da mão, em altura fixa para a mesa não pular */}
-      <div className={`flex shrink-0 items-center gap-2 px-2 ${compact ? 'h-12' : 'h-[76px]'}`}>
+        {/* Seus jogos (abaixo do centro) */}
         <div
-          className={`relative flex w-14 shrink-0 flex-col items-center rounded-xl p-0.5 ${myTurn ? 'turn-glow bg-gold/25 ring-2 ring-gold' : 'bg-black/20'}`}
-          data-testid="me-seat"
-          data-seat={me}
+          className={`min-h-0 overflow-y-auto px-2 ${compact ? (theirOnly ? 'col-span-2' : 'col-start-2') + ' row-start-1' : ''}`}
+          style={compact ? undefined : { flex: `${meldFit.mineNeed} 1 0%` }}
+          ref={mineRef}
+          data-testid="melds-area"
         >
-          <Avatar
-            name={names[me] ?? '?'}
-            pick={lobby.players.find((p) => p.id === lobby.order[me])?.avatar}
-            size={compact ? 26 : 38}
-            speaking={!!speaking[myId ?? '']}
+          <MeldRow
+            title={t.yourMelds}
+            melds={myMelds}
+            cardW={meldFit.c}
+            mine
+            selCards={selCards}
+            cfg={cfg}
+            onTap={tapMeld}
           />
-          <div className="max-w-full truncate text-[11px] font-semibold">{names[me]}</div>
-          <Reactions list={reactionOf(lobby.order[me]!)} />
         </div>
-        <div
-          className={`flex min-w-0 flex-1 items-center justify-center gap-1 ${compact ? '' : 'flex-col'}`}
-        >
-          {view.status === 'playing' && (
-            <span
-              className={`flex items-center gap-1.5 rounded-full bg-black/30 px-3 py-1 text-[11px] ${myTurn ? 'text-white' : 'text-white/65'}`}
-              role="status"
-              data-testid="phase-pill"
+      </div>
+
+      {/* Em pé, as ações ficam acima da mão; deitado, mão e ações dividem a mesma linha */}
+      <div
+        className={compact ? 'flex shrink-0 items-end gap-2 px-2' : 'contents'}
+        style={compact ? { paddingBottom: 'calc(8px + var(--safe-bottom))' } : undefined}
+      >
+        {/* Meu lugar e ações: uma linha só acima da mão */}
+        <div className={compact ? 'contents' : 'flex h-[52px] shrink-0 items-center gap-2 px-2'}>
+          <div
+            className={`relative order-1 flex shrink-0 items-center rounded-xl p-0.5 ${compact ? 'w-14 flex-col' : 'gap-2 pr-3'} ${myTurn ? 'turn-glow bg-gold/25 ring-2 ring-gold' : 'bg-black/20'}`}
+            data-testid="me-seat"
+            data-seat={me}
+          >
+            <Avatar
+              name={names[me] ?? '?'}
+              pick={lobby.players.find((p) => p.id === lobby.order[me])?.avatar}
+              size={compact ? 26 : 34}
+              speaking={!!speaking[myId ?? '']}
+            />
+            <div
+              className={`truncate font-semibold ${compact ? 'max-w-full text-[11px]' : 'max-w-[104px] text-xs'}`}
             >
-              {myTurn && <span className="h-1.5 w-1.5 rounded-full bg-gold" />}
-              {!myTurn ? t.waitTurn : view.phase === 'draw' ? t.phase.draw : t.phasePlay}
-            </span>
-          )}
-          <div className="flex items-center gap-1">
+              {names[me]}
+            </div>
+            <Reactions list={reactionOf(lobby.order[me]!)} />
+          </div>
+          <div
+            className={`order-2 flex items-center justify-center gap-1 ${compact ? 'shrink-0' : 'min-w-0 flex-1'}`}
+          >
             {selected.length > 0 && (
               <button className="btn-ghost !min-h-[32px] !px-2 text-xs" onClick={clearSel}>
                 <Icon name="undo-selection" size={16} /> {selected.length}
@@ -538,65 +582,28 @@ export function Table() {
               </button>
             )}
           </div>
-        </div>
-        <div className={`flex w-28 shrink-0 gap-1 ${compact ? '!w-52' : 'flex-col'}`}>
-          {myTurn && view.phase === 'play' && (
-            <>
-              <button
-                className="btn-primary !min-h-[36px] flex-1 !px-2 text-sm"
-                disabled={!canMeld}
-                onClick={onMeldClick}
-                data-testid="meld-btn"
-              >
-                {t.meld}
-              </button>
-              <button
-                className="btn-danger !min-h-[36px] flex-1 !px-2 text-sm"
-                disabled={selected.length !== 1}
-                onClick={() => doDiscard(selected[0]!)}
-                data-testid="discard-btn"
-              >
-                {t.discard}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Mão em leque */}
-      <div
-        className="flex shrink-0 overflow-x-auto px-3 pt-4"
-        style={{ touchAction: 'pan-x', paddingBottom: 'calc(8px + var(--safe-bottom))' }}
-        data-testid="hand"
-      >
-        {hand.map((c, i) => (
-          <div
-            key={c.id}
-            data-card-id={c.id}
-            data-code={cardCode(c)}
-            onPointerDown={(e) => onCardPointerDown(e, c)}
-            className="relative shrink-0 cursor-grab"
-            style={{
-              marginLeft: i === 0 ? 0 : -Math.round(small * 0.46),
-              touchAction: 'pan-x',
-              zIndex: selected.includes(c.id) ? 20 : i,
-            }}
-          >
-            <CardView
-              card={c}
-              w={small}
-              selected={selected.includes(c.id)}
-              dim={drag?.ids.includes(c.id)}
-              fresh={fresh.includes(c.id)}
-            />
-            {/* o selo só aparece em poucas cartas; ao pegar o lixo, o brilho basta */}
-            {fresh.includes(c.id) && fresh.length <= 2 && (
-              <span
-                className="pointer-events-none absolute -top-4 left-0 rounded bg-sky-400 px-1 text-[9px] font-black uppercase leading-4 text-black"
-                data-testid="fresh-tag"
-              >
-                {t.newCard}
-              </span>
+          <div className={`order-4 flex shrink-0 gap-1 ${compact ? 'w-24 flex-col' : ''}`}>
+            {myTurn && view.phase === 'play' && (
+              <>
+                <button
+                  className={`btn-primary !px-1 font-bold leading-none ${compact ? '!min-h-[30px] flex-1 !gap-1 text-sm' : '!min-h-[44px] w-[58px] flex-col !gap-0.5 text-[10px]'}`}
+                  disabled={!canMeld}
+                  onClick={onMeldClick}
+                  data-testid="meld-btn"
+                >
+                  <Glyph name="meld" size={compact ? 16 : 20} />
+                  {t.meld}
+                </button>
+                <button
+                  className={`btn-danger !px-1 font-bold leading-none ${compact ? '!min-h-[30px] flex-1 !gap-1 text-sm' : '!min-h-[44px] w-[58px] flex-col !gap-0.5 text-[10px]'}`}
+                  disabled={selected.length !== 1}
+                  onClick={() => doDiscard(selected[0]!)}
+                  data-testid="discard-btn"
+                >
+                  <Glyph name="discard" size={compact ? 16 : 20} />
+                  {t.discard}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -784,7 +791,39 @@ function Reactions({ list }: { list: Reaction[] }) {
   );
 }
 
-/** Lugar de um adversário: avatar, nome e o leque de cartas viradas com a quantidade. */
+/** Ícones do rodapé e do menu (traço simples, herdam a cor do texto). */
+function Glyph({ name, size = 20 }: { name: 'menu' | 'meld' | 'discard'; size?: number }) {
+  const paths = {
+    menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+    // seta descendo para uma bandeja: baixar o jogo na mesa
+    meld: ['M12 4v11', 'm7 11 5 5 5-5', 'M5 20h14'],
+    // lixeira
+    discard: ['M4 7h16', 'M6 7l1 13h10l1-13', 'M9 7V4h6v3', 'M10 11v6', 'M14 11v6'],
+  }[name];
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className="shrink-0"
+    >
+      {paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * Lugar de um adversário: o avatar fica sobre o leque de cartas viradas, que aparecem só em
+ * 75% (como se estivessem cortadas pela borda da mesa), com a quantidade no meio.
+ */
 function OpponentSeat({
   index,
   side,
@@ -811,52 +850,89 @@ function OpponentSeat({
   reactions: Reaction[];
 }) {
   const vertical = side !== 'top';
-  const w = 22; // largura de cada carta do leque
+  const w = small ? 20 : 26; // largura de cada carta do leque
   const h = Math.round(w * 1.4);
+  const shown = Math.round(h * 0.75); // parte da carta que aparece
+  const hidden = h - shown;
   const drawn = Math.min(cards, 11); // o número mostra o total; o desenho para em 11
   // comprimento máximo do leque: as cartas se apertam conforme a quantidade
-  const step = Math.min(8, (vertical ? 56 : 80) / Math.max(1, drawn - 1));
+  const step = Math.min(8, (vertical ? 36 : 80) / Math.max(1, drawn - 1));
   const length = w + step * Math.max(0, drawn - 1);
+  // o nome ocupa o espaço que o corte das cartas libera, em destaque
+  const nameColor = isTurn || partner ? 'text-gold' : 'text-white';
+  const nameShadow = { textShadow: '0 1px 3px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.8)' };
+  const fan = (
+    <div
+      // o leque entra um pouco por baixo do avatar e avança à frente dele
+      className="relative z-0 shrink-0 overflow-hidden"
+      style={vertical ? { width: shown, height: length } : { width: length, height: shown }}
+      role="img"
+      aria-label={`${cards} cartas`}
+    >
+      {Array.from({ length: drawn }, (_, k) => (
+        <div
+          key={k}
+          aria-hidden
+          className="absolute"
+          style={
+            vertical
+              ? {
+                  // carta deitada, virada para o centro da mesa; a borda de fora fica cortada
+                  top: k * step - (h - w) / 2,
+                  left: (h - w) / 2 - (side === 'left' ? hidden : 0),
+                  transform: `rotate(${side === 'left' ? 90 : -90}deg)`,
+                }
+              : { top: -hidden, left: k * step }
+          }
+        >
+          <CardView faceDown back={deckBack(k + index)} w={w} />
+        </div>
+      ))}
+      <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-1.5 text-[11px] font-bold">
+        {cards}
+      </span>
+    </div>
+  );
+  const nameBox = (
+    <div
+      className={`overflow-hidden text-ellipsis whitespace-nowrap font-extrabold leading-tight ${nameColor} ${small ? 'text-[11px]' : 'text-xs'}`}
+      style={
+        vertical
+          ? {
+              ...nameShadow,
+              writingMode: 'vertical-rl',
+              maxHeight: Math.max(length, 56) + 14,
+              paddingTop: 14,
+            }
+          : { ...nameShadow, maxWidth: length + 16, paddingLeft: 16 }
+      }
+      data-testid={`name-opp-${index}`}
+    >
+      {name}
+      {partner && <span className="text-[10px] font-semibold"> ({t.partner})</span>}
+    </div>
+  );
   return (
     <div
-      className={`relative flex min-w-0 items-center rounded-xl p-1 ${vertical ? 'w-14 shrink-0 flex-col gap-1 self-center' : 'gap-2'} ${isTurn ? 'turn-glow bg-gold/25 ring-2 ring-gold' : 'bg-black/20'}`}
+      className={`relative flex min-w-0 items-center rounded-xl p-0.5 ${vertical ? 'shrink-0 flex-col self-center' : ''} ${isTurn ? 'turn-glow bg-gold/15 ring-2 ring-gold' : ''}`}
       data-testid={`opp-${index}`}
       data-seat={index}
     >
-      <div className="flex w-[52px] min-w-0 flex-col items-center leading-tight">
+      <div className="relative z-10 shrink-0">
         <Avatar name={name} pick={avatar} size={small ? 28 : 38} speaking={speaking} />
-        <div className="max-w-full truncate text-[11px] font-semibold">{name}</div>
-        {partner && <div className="text-[10px] text-gold">({t.partner})</div>}
       </div>
-      <div
-        className="relative shrink-0"
-        style={vertical ? { width: h, height: length } : { width: length, height: h }}
-        role="img"
-        aria-label={`${cards} cartas`}
-      >
-        {Array.from({ length: drawn }, (_, k) => (
-          <div
-            key={k}
-            aria-hidden
-            className="absolute"
-            style={
-              vertical
-                ? {
-                    // carta deitada, virada para o centro da mesa
-                    top: k * step - (h - w) / 2,
-                    left: (h - w) / 2,
-                    transform: `rotate(${side === 'left' ? 90 : -90}deg)`,
-                  }
-                : { top: 0, left: k * step }
-            }
-          >
-            <CardView faceDown back={deckBack(k + index)} w={w} />
-          </div>
-        ))}
-        <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/80 px-1.5 text-[11px] font-bold">
-          {cards}
-        </span>
-      </div>
+      {vertical ? (
+        <div className="flex items-start" style={{ marginTop: -14 }}>
+          {side === 'left' && nameBox}
+          {fan}
+          {side === 'right' && nameBox}
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-col" style={{ marginLeft: -14 }}>
+          {fan}
+          {nameBox}
+        </div>
+      )}
       {offline && <span className="text-xs">⚠</span>}
       <Reactions list={reactions} />
     </div>
@@ -875,6 +951,7 @@ function EmptyPile({ w }: { w: number }) {
 function MeldRow({
   title,
   melds,
+  cardW,
   mine = false,
   selCards,
   cfg,
@@ -882,6 +959,8 @@ function MeldRow({
 }: {
   title: string;
   melds: Meld[];
+  /** largura das cartas, definida pelo ajuste da mesa */
+  cardW: number;
   mine?: boolean;
   selCards: Card[];
   cfg: Parameters<typeof resolveAddition>[2];
@@ -903,12 +982,12 @@ function MeldRow({
                 data-drop={mine ? `meld:${m.id}` : undefined}
                 data-testid={`meld-${m.id}`}
                 onClick={() => onTap(m)}
-                className={`relative flex rounded-lg p-1 pt-4 ${accepts ? 'animate-pulse bg-gold/30 ring-2 ring-gold' : 'bg-black/25'}`}
+                className={`relative flex rounded-md p-0.5 ${accepts ? 'animate-pulse bg-gold/30 ring-2 ring-gold' : ''}`}
                 aria-label={`${t.melds} ${m.id}`}
               >
                 {canasta && (
                   <span
-                    className={`absolute -top-1 left-1 z-10 flex items-center gap-0.5 rounded px-1 text-[9px] font-bold ${canasta === 'suja' ? 'bg-orange-500' : 'bg-emerald-500'} text-black`}
+                    className={`pointer-events-none absolute bottom-1 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded px-1 text-[9px] font-bold opacity-80 ${canasta === 'suja' ? 'bg-orange-500' : 'bg-emerald-500'} text-black`}
                   >
                     <img
                       src={badgeUrl(
@@ -925,9 +1004,9 @@ function MeldRow({
                   <div
                     key={s.card.id}
                     data-meld-card={s.card.id}
-                    style={{ marginLeft: i === 0 ? 0 : -18 }}
+                    style={{ marginLeft: i === 0 ? 0 : -(cardW - meldStep(cardW)) }}
                   >
-                    <CardView card={s.card} w={34} badge={s.wild ? 'C' : undefined} />
+                    <CardView card={s.card} w={cardW} badge={s.wild ? 'C' : undefined} />
                   </div>
                 ))}
               </button>
