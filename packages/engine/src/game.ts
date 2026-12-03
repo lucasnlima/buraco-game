@@ -376,10 +376,10 @@ export function settleHand(match: Match): Match {
     m.totals[t.team]! += t.total;
   });
   const max = Math.max(...m.totals);
-  if (max >= m.config.targetScore) {
+  if (m.config.singleHand || max >= m.config.targetScore) {
     m.finished = true;
     m.winners = m.totals.flatMap((t, i) => (t === max ? [i] : []));
-    // Empate no topo: segue para outra mão.
+    // Empate no topo: segue para outra mão (também na mão única).
     if (m.winners.length > 1) {
       m.finished = false;
       m.winners = [];

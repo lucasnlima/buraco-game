@@ -10,6 +10,8 @@ export interface Config {
   firstDrawRefusal: boolean;
   /** Pontuação para vencer a partida. */
   targetScore: 1500 | 3000 | 5000;
+  /** Mão única: a partida acaba na primeira mão e vence quem fizer mais pontos nela (sem meta). */
+  singleHand: boolean;
   /** Aceitar canastra suja para bater. */
   dirtyCanastaToGoOut: boolean;
   /** Como é permitido bater. */
@@ -26,6 +28,7 @@ export const DEFAULT_CONFIG: Config = {
   wildReposition: true,
   firstDrawRefusal: true,
   targetScore: 3000,
+  singleHand: false,
   dirtyCanastaToGoOut: false,
   goOut: 'both',
   recycleDead: true,

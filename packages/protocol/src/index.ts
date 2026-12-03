@@ -55,6 +55,7 @@ export const configSchema = z
     wildReposition: z.boolean(),
     firstDrawRefusal: z.boolean(),
     targetScore: z.union([z.literal(1500), z.literal(3000), z.literal(5000)]),
+    singleHand: z.boolean(),
     dirtyCanastaToGoOut: z.boolean(),
     goOut: z.enum(['both', 'meld', 'discard']),
     recycleDead: z.boolean(),

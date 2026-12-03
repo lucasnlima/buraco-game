@@ -607,4 +607,43 @@ describe('partida', () => {
     expect(mk(1600, 1900)).toMatchObject({ finished: true, winners: [1] });
     expect(mk(1600, 1600)).toMatchObject({ finished: false, winners: [] });
   });
+  describe('mão única', () => {
+    const mk = (a: number, b: number, config = { singleHand: true }) => {
+      const m = newMatch(2, config);
+      m.hand.status = 'ended';
+      m.hand.result = {
+        reason: 'out',
+        outPlayer: 0,
+        leftovers: [[], []],
+        teams: [a, b].map((total, team) => ({
+          team,
+          players: [team],
+          melds: [],
+          meldPoints: 0,
+          canastaBonus: 0,
+          outBonus: 0,
+          deadPenalty: 0,
+          handPenalty: 0,
+          total,
+        })),
+      };
+      return settleHand(m);
+    };
+    it('termina na primeira mão, mesmo com poucos pontos, e vence quem fez mais', () => {
+      expect(mk(120, 80)).toMatchObject({ finished: true, winners: [0], totals: [120, 80] });
+      expect(mk(-300, -50)).toMatchObject({ finished: true, winners: [1] });
+    });
+    it('empate na mão única joga outra mão', () => {
+      const m = mk(200, 200);
+      expect(m).toMatchObject({ finished: false, winners: [] });
+      expect(nextHand(m).handNumber).toBe(2);
+    });
+    it('não é o padrão: sem a opção, a meta continua valendo', () => {
+      expect(mk(120, 80, { singleHand: false })).toMatchObject({ finished: false });
+      expect(newMatch(2).config.singleHand).toBe(false);
+    });
+    it('depois de finalizada não começa outra mão', () => {
+      expect(() => nextHand(mk(120, 80))).toThrow();
+    });
+  });
 });
