@@ -36,7 +36,9 @@ export const t = {
   teamB: 'Dupla B',
   partnersHint: 'Com 4 jogadores, parceiros sentam frente a frente (lugares 1 e 3 / 2 e 4).',
   cfg: {
-    targetScore: 'Pontos para vencer',
+    targetScore: 'Duração da partida',
+    singleHand: '1 mão (sem meta de pontos)',
+    upTo: (v: string) => `Até ${v} pontos`,
     turnTimer: 'Tempo por jogada',
     off: 'Desligado',
     jokers: 'Incluir 4 coringas',
@@ -101,6 +103,7 @@ export const t = {
   noDeadPenalty: 'Sem morto',
   handLeft: 'Cartas na mão',
   total: 'Total',
+  singleHandNote: 'mão única',
   accumulated: 'Acumulado',
   nextHand: 'Próxima mão',
   exhausted: 'O monte acabou — ninguém bateu.',

@@ -85,7 +85,7 @@ O pacote **não trazia A e 2–10**: essas cartas são desenhadas em SVG no mesm
 - Canastra = 7+ cartas: suja +100, limpa +200, meia real (A–K) +500, real (A–A) +1000.
 - Morto direto (zera baixando) ou indireto (zera descartando). Bater exige morto + canastra limpa (+100).
 - Cartas: 3–7 = 5, 8–K = 10, Ás = 15, 2 = 10, joker = 20. Sem morto: −100. Sobras na mão: negativas.
-- Partida até 3.000 pontos (1.500 / 3.000 / 5.000). Todas as variações são configuráveis no lobby.
+- Partida até 3.000 pontos (1.500 / 3.000 / 5.000) ou **1 mão** (sem meta: acaba na primeira mão e vence quem fizer mais pontos; empate joga outra mão). Todas as variações são configuráveis no lobby.
 
 Detalhes e decisões de interpretação: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

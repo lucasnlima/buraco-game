@@ -100,13 +100,24 @@ export function Lobby() {
         <Row label={t.cfg.targetScore}>
           <select
             disabled={!isHost}
-            value={cfg.targetScore}
-            onChange={(e) => set({ targetScore: Number(e.target.value) as Config['targetScore'] })}
+            value={cfg.singleHand ? 'single' : String(cfg.targetScore)}
+            onChange={(e) =>
+              set(
+                e.target.value === 'single'
+                  ? { singleHand: true }
+                  : {
+                      singleHand: false,
+                      targetScore: Number(e.target.value) as Config['targetScore'],
+                    },
+              )
+            }
             className="rounded-lg bg-white/90 px-2 py-2 text-black"
+            data-testid="cfg-duration"
           >
+            <option value="single">{t.cfg.singleHand}</option>
             {[1500, 3000, 5000].map((v) => (
-              <option key={v} value={v}>
-                {v.toLocaleString('pt-BR')}
+              <option key={v} value={String(v)}>
+                {t.cfg.upTo(v.toLocaleString('pt-BR'))}
               </option>
             ))}
           </select>

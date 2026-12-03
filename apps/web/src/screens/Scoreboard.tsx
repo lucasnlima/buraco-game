@@ -87,7 +87,9 @@ export function Scoreboard({
 
       <h3 className="mb-1 font-bold">
         {t.accumulated}{' '}
-        <span className="text-xs font-normal text-white/75">(meta {view.config.targetScore})</span>
+        <span className="text-xs font-normal text-white/75">
+          ({view.config.singleHand ? t.singleHandNote : `meta ${view.config.targetScore}`})
+        </span>
       </h3>
       <div
         className="mb-3 grid gap-2"
