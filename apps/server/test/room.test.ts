@@ -1,5 +1,5 @@
 import type { Card, PlayerView } from '@buraco/engine';
-import { type ClientMsg, SEAT_HOLD_MS, type ServerMsg } from '@buraco/protocol';
+import { type ClientMsg, SEAT_HOLD_MS, type ServerMsg, clientMsgSchema } from '@buraco/protocol';
 import { describe, expect, it } from 'vitest';
 import { handleApi } from '../src/api';
 import { Room } from '../src/room';
@@ -97,6 +97,24 @@ describe('lobby', () => {
     expect(new Set(h.room.s.players.map((p) => p.seat)).size).toBe(4);
     h.send(a, { t: 'seat', seat: 1 });
     expect(a.last('error')?.code).toBe('SEAT_TAKEN');
+  });
+  it('mão única: aceita pelo protocolo, fica na sala e vai para a partida', () => {
+    expect(clientMsgSchema.safeParse({ t: 'config', config: { singleHand: true } }).success).toBe(
+      true,
+    );
+    expect(clientMsgSchema.safeParse({ t: 'config', config: { singleHand: 'sim' } }).success).toBe(
+      false,
+    );
+    const h = harness();
+    const a = h.join('Ana').c;
+    const b = h.join('Bia').c;
+    h.send(b, { t: 'config', config: { singleHand: true } });
+    expect(h.room.s.config.singleHand).toBe(false); // só o anfitrião muda
+    h.send(a, { t: 'config', config: { singleHand: true } });
+    expect(h.room.s.config.singleHand).toBe(true);
+    expect(a.last('lobby')?.config.singleHand).toBe(true);
+    h.send(a, { t: 'start' });
+    expect(h.room.s.match!.config.singleHand).toBe(true);
   });
   it('só o anfitrião muda regras e inicia; exige 2+ jogadores', () => {
     const h = harness();

@@ -302,7 +302,7 @@ export class Room {
         id: crypto.randomUUID(),
         roomCode: this.s.code,
         numPlayers: m.numPlayers,
-        targetScore: m.config.targetScore,
+        targetScore: m.config.singleHand ? 0 : m.config.targetScore, // 0 = mão única
         handsPlayed: m.history.length,
         finishedAt: this.deps.now(),
         players: this.s.order.map((pid, i) => ({
